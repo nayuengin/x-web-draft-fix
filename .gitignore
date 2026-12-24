@@ -1,0 +1,19 @@
+# OS files
+.DS_Store
+Thumbs.db
+
+# Editor and temporary files
+*.swp
+*.swo
+*~
+.vscode/
+.idea/
+
+# Packaged extension artifacts and keys
+*.crx
+*.pem
+*.zip
+
+# Local environment files
+.env
+.env.*

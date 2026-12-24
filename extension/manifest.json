@@ -1,0 +1,19 @@
+{
+  "manifest_version": 3,
+  "name": "X Draft Editor Fix (Temporary)",
+  "version": "0.1.0",
+  "description": "Temporarily restores clicking saved thread drafts to open the editor on X's new web UI (x.com) by enabling X's built-in Composer v2 flag without performing any write operations.",
+  "content_scripts": [
+    {
+      "matches": [
+        "https://x.com/*",
+        "https://pro.x.com/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_start",
+      "world": "MAIN"
+    }
+  ]
+}
