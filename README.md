@@ -26,16 +26,21 @@ X の初期データ内で `responsive_web_composer_v2_enabled` フラグが未�
 
 ## インストール方法
 
-1. このリポジトリをダウンロードまたは `git clone` して、`extension` フォルダを用意します。
-   - Git を使わない場合は、GitHub ページ右上の「Code」→「Download ZIP」からダウンロードして展開します。展開したフォルダの中に `extension` フォルダがあります。
-   - Git を使う場合は、次のコマンドで取得します。
-     ```bash
-     git clone https://github.com/nayuengin/x-web-draft-fix.git
-     ```
+### Release の ZIP から導入する（推奨）
+
+1. [最新の Release ページ](https://github.com/nayuengin/x-web-draft-fix/releases/latest) から、拡張機能用 ZIP（`x-web-draft-fix-v*.zip`、Assets 内の `Source code` ではない方）をダウンロードして解凍します。解凍したフォルダの直下に `manifest.json` と `content.js` が入っています。
 2. Chrome のアドレスバーに `chrome://extensions` と入力して開きます。
 3. 画面右上の「デベロッパー モード」（Developer mode）を ON にします。
-4. 左上の「パッケージ化されていない拡張機能を読み込む」（Load unpacked）をクリックし、手順 1 で用意した `extension` フォルダを選びます（リポジトリ全体ではなく、中の `extension` フォルダを指定してください）。
+4. 左上の「パッケージ化されていない拡張機能を読み込む」（Load unpacked）をクリックし、手順 1 で解凍したフォルダをそのまま選びます（フォルダ直下に `manifest.json` がある場所を指定してください）。
 5. `x.com` を再読み込みし、保存済みのスレッド下書きをクリックして編集画面が開けるか確認します。
+
+### リポジトリから導入する（`git clone` など）
+
+リポジトリごと取得して導入する場合は、`git clone` または右上の「Code」→「Download ZIP」で取得したうえで、Chrome の「パッケージ化されていない拡張機能を読み込む」からリポジトリ内の `extension` フォルダを指定してください（リポジトリ全体ではなく、中の `extension` フォルダを選びます）。
+
+```bash
+git clone https://github.com/nayuengin/x-web-draft-fix.git
+```
 
 ## 無効化・削除方法
 
@@ -61,11 +66,13 @@ A minimal, temporary Chrome extension that restores clicking saved thread drafts
 
 ### Quick Install
 
-1. Download the repository (**Code** -> **Download ZIP** and extract it) or run `git clone https://github.com/nayuengin/x-web-draft-fix.git` to get the `extension` folder.
+1. Download the extension ZIP (`x-web-draft-fix-v*.zip`, not `Source code`) from the [latest Release](https://github.com/nayuengin/x-web-draft-fix/releases/latest) and extract it. The extracted folder contains `manifest.json` and `content.js` directly at its root.
 2. Open `chrome://extensions` in Chrome.
 3. Enable **Developer mode** in the top-right corner.
-4. Click **Load unpacked** and select the `extension` folder.
+4. Click **Load unpacked** and select the extracted folder directly.
 5. Reload `x.com` and verify that saved thread drafts can be clicked to open the editor.
+
+Alternatively, you can run `git clone https://github.com/nayuengin/x-web-draft-fix.git` (or **Code** -> **Download ZIP**) and select the `extension` subfolder when loading unpacked.
 
 ### Disable / Remove
 
