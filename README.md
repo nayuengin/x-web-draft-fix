@@ -8,7 +8,7 @@
 > - 2026年12月23日ごろから起きている、ウェブ版 X（`x.com`）だけの不具合に対する一時的な付け焼刃の応急処置です（X Pro / `pro.x.com` 側ではこの問題は確認されていません）。
 > - X 側のアップデートにより不具合が修正されたり、この拡張機能が動かなくなったり、不要になったりする可能性があります。一時的にしか意味のないものです。
 > - 使用は自己責任で行ってください。この拡張機能の使用または使用不能によって生じたいかなる問題や損害についても、作者（nayuengin）は一切の責任を負いません。
-> - ページ読み込み開始時（`document_start`）にフラグ1つ（`responsive_web_composer_v2_enabled`）だけを `true` にして X 同梱の Composer V2 を有効化します。投稿・予約・保存・削除などの書き込み系処理は一切行わず、対象ドメインは `https://x.com/*` と `https://pro.x.com/*` のみに限定され、Chrome の追加権限も要求しません。
+> - ページ読み込み開始時（`document_start`）にフラグ1つ（`responsive_web_composer_v2_enabled`）だけを `true` にして X 同梱の Composer V2 を有効化します（タブを開いたまま利用中に X が定期取得する `/1.1/help/settings.json` の GET 応答でも同フラグを維持します）。投稿・予約・保存・削除などの書き込み系処理は一切行わず、対象ドメインは `https://x.com/*` と `https://pro.x.com/*` のみに限定され、Chrome の追加権限も要求しません。
 > - X 側で不具合が修正された後は、この拡張機能を無効化・削除することを推奨します。
 
 ## 背景と仕組み
@@ -22,7 +22,13 @@ X の初期データ（`window.__INITIAL_DATA__.featureSwitchPayload.features`�
 - `video/mp4` バリアントを持たない動画メディア
 - リッチテキスト装飾（`richtext_options.richtext_tags`）やキャッシュタグ（`cashtag_attachment_options`）を含むもの
 
-この拡張機能は `document_start`（`MAIN` world）で `window.__INITIAL_DATA__.featureSwitchPayload.features.responsive_web_composer_v2_enabled` の1フラグだけを `true` に設定し、X 側に同梱されている Composer V2 を有効化します。構成ファイルは `extension/manifest.json` と `extension/content.js` のみでコード量も小さいため、導入前に中身を直接確認できます。
+この拡張機能は `document_start`（`MAIN` world）で次の2箇所に対し `responsive_web_composer_v2_enabled` の1フラグだけを `true` に設定し、X 側に同梱されている Composer V2 を有効化・維持します。構成ファイルは `extension/manifest.json` と `extension/content.js` のみでコード量も小さいため、導入前に中身を直接確認できます。
+
+- 初回読み込み時の `window.__INITIAL_DATA__.featureSwitchPayload.features.responsive_web_composer_v2_enabled`
+- タブを開いたまま利用中に X 側が定期再取得する GET `/1.1/help/settings.json`（`/i/api/1.1/help/settings.json` を含む）の応答内にある `config.responsive_web_composer_v2_enabled`
+  - 対象は HTTP 200 の JSON で `config` オブジェクトを含む応答のみです。POST などの書き込み系通信・他エンドポイント・非 200 応答には一切触れません。
+
+これにより、ページを開いた直後だけでなく、時間経過やタブの再フォーカス後に設定が再取得された場合にも Composer V1 へ戻る現象を防ぎます。
 
 - 変更する設定: `responsive_web_composer_v2_enabled` フラグ1つのみ
 - 書き込み系処理: なし（投稿・予約・保存・削除・外部通信はいずれも行いません）
@@ -31,7 +37,7 @@ X の初期データ（`window.__INITIAL_DATA__.featureSwitchPayload.features`�
 
 ## 対応範囲と残る制限
 
-Composer V2 を有効化することで、単体テキスト・画像・GIF・動画（`mp4` が無い場合はサムネイルへフォールバック）・スレッド・動画＋複数画像を含むスレッド下書き、および予約済みポストの編集画面を開けるようになります。
+Composer V2 を有効化することで、単体テキスト・単体画像・GIF・単体動画（`mp4` が無い場合はサムネイルへフォールバック）・テキストのみのスレッド・動画や複数画像を含むスレッド下書き、および予約済みポストの編集画面を開けるようになります。なお、下書き件数の増加による上限や仮想スクロールの制約ではなく、V1 デコーダの対応条件による制限が原因です。
 
 一方で、X 同梱の Composer V2 デコーダ自体が安全上の理由から編集不可としている以下の下書きは、この拡張機能を有効にしてもウェブ版 `x.com` では開けません（元データの破損を防ぐため、本拡張機能ではこれらを無理にこじ開けません）。
 
@@ -47,7 +53,7 @@ Composer V2 を有効化することで、単体テキスト・画像・GIF・�
 ### Release の ZIP から導入する（推奨）
 
 1. [最新の Release ページ](https://github.com/nayuengin/x-web-draft-fix/releases/latest) から、拡張機能用 ZIP（`x-web-draft-fix-v*.zip`、Assets 内の `Source code` ではない方）をダウンロードし、**今後も消さない恒常的なフォルダ**へ解凍します。解凍したフォルダの直下に `manifest.json` と `content.js` が入っています。
-   - 注意: 一時フォルダから読み込んだ後にそのフォルダを削除・移動すると、Chrome 再起動時に拡張機能が読み込めなくなって外れ、`x.com` が再び Composer V1 に戻ってスレッド・メディア付き下書きが開けなくなります。
+   - 注意: 一時フォルダから読み込んだ後にそのフォルダを削除・移動すると、Chrome 再起動時に拡張機能が読み込めなくなって外れ、`x.com` が再び Composer V1 に戻ってスレッド下書きが開けなくなります。また、後から再び開けなくなった場合は `chrome://extensions` で本拡張機能が残っており有効になっているか確認し、見当たらない場合は同じ恒常フォルダから読み込み直してください。
 2. Chrome のアドレスバーに `chrome://extensions` と入力して開きます。
 3. 画面右上の「デベロッパー モード」（Developer mode）を ON にします。
 4. 左上の「パッケージ化されていない拡張機能を読み込む」（Load unpacked）をクリックし、手順 1 で解凍したフォルダをそのまま選びます（フォルダ直下に `manifest.json` がある場所を指定してください）。
@@ -80,7 +86,7 @@ A minimal, temporary Chrome extension that restores clicking saved thread and me
 > - **Temporary band-aid workaround only**: This addresses an issue affecting only the web version of X (`x.com`) observed since around December 23, 2026 (this issue was not observed on X Pro / `pro.x.com`).
 > - **Short-lived by nature**: Upcoming X updates may fix the bug, break this extension, or render it unnecessary.
 > - **Use at your own risk**: This software is provided as-is. The author (nayuengin) assumes no responsibility or liability whatsoever for any issues or damages resulting from using this extension.
-> - **What it does**: At `document_start` (`MAIN` world), it sets only a single feature flag (`responsive_web_composer_v2_enabled = true`) to enable X's built-in Composer V2. It performs no write operations (no posting, scheduling, saving, or deleting), is restricted strictly to `https://x.com/*` and `https://pro.x.com/*`, and requests no additional Chrome permissions.
+> - **What it does**: At `document_start` (`MAIN` world), it sets only a single feature flag (`responsive_web_composer_v2_enabled = true`) on `window.__INITIAL_DATA__` and keeps that same flag enabled in HTTP 200 JSON responses to X's background `GET /1.1/help/settings.json` (`/i/api/1.1/help/settings.json`) feature-switch refresh requests so long-lived tabs do not revert to Composer V1. All other requests, non-GET methods, and non-200 responses are passed through untouched. It performs no write operations (no posting, scheduling, saving, or deleting), adds no external requests, is restricted strictly to `https://x.com/*` and `https://pro.x.com/*`, and requests no additional Chrome permissions.
 > - **Removal recommended**: Once X fixes the issue on their side, disabling and removing this extension is recommended.
 
 ### Scope & Remaining Limitations
@@ -97,7 +103,7 @@ Use the X mobile app or X Pro (`pro.x.com`) for those drafts.
 
 ### Quick Install
 
-1. Download the extension ZIP (`x-web-draft-fix-v*.zip`, not `Source code`) from the [latest Release](https://github.com/nayuengin/x-web-draft-fix/releases/latest) and extract it to a **permanent folder** you will not delete or move (if an unpacked folder disappears, Chrome drops the extension on restart and `x.com` reverts to Composer V1). The extracted folder contains `manifest.json` and `content.js` directly at its root.
+1. Download the extension ZIP (`x-web-draft-fix-v*.zip`, not `Source code`) from the [latest Release](https://github.com/nayuengin/x-web-draft-fix/releases/latest) and extract it to a **permanent folder** you will not delete or move (if an unpacked folder disappears or the unpacked extension is unloaded from the Chrome profile, `x.com` reverts to Composer V1; check `chrome://extensions` and reload the same permanent folder if the issue returns). The extracted folder contains `manifest.json` and `content.js` directly at its root.
 2. Open `chrome://extensions` in Chrome.
 3. Enable **Developer mode** in the top-right corner.
 4. Click **Load unpacked** and select the extracted folder directly.

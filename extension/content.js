@@ -14,6 +14,18 @@
   });
 
   const FLAG_NAME = 'responsive_web_composer_v2_enabled';
+  const SETTINGS_HOSTS = new Set([
+    'x.com',
+    'api.x.com',
+    'pro.x.com',
+    'twitter.com',
+    'api.twitter.com',
+  ]);
+  const SETTINGS_PATHS = new Set([
+    '/1.1/help/settings.json',
+    '/i/api/1.1/help/settings.json',
+  ]);
+
   const wrappedPayloads = new WeakSet();
   const wrappedInitialData = new WeakSet();
 
@@ -108,6 +120,131 @@
 
     return data;
   }
+
+  function isSettingsGetRequest(input, init) {
+    try {
+      const rawMethod =
+        (init && typeof init === 'object' && init.method != null
+          ? init.method
+          : input && typeof input === 'object' && typeof input.method === 'string'
+            ? input.method
+            : 'GET');
+      if (String(rawMethod).toUpperCase() !== 'GET') return false;
+
+      const rawUrl =
+        typeof input === 'string'
+          ? input
+          : input instanceof URL
+            ? input.href
+            : input && typeof input === 'object' && typeof input.url === 'string'
+              ? input.url
+              : null;
+      if (!rawUrl) return false;
+
+      const parsed = new URL(rawUrl, location.href);
+      return (
+        parsed.protocol === 'https:' &&
+        SETTINGS_HOSTS.has(parsed.hostname) &&
+        SETTINGS_PATHS.has(parsed.pathname)
+      );
+    } catch {
+      return false;
+    }
+  }
+
+  async function patchSettingsResponse(res) {
+    if (!res || res.status !== 200 || typeof res.clone !== 'function') {
+      return res;
+    }
+
+    let data;
+    try {
+      data = await res.clone().json();
+    } catch {
+      return res;
+    }
+
+    if (
+      !data ||
+      typeof data !== 'object' ||
+      !data.config ||
+      typeof data.config !== 'object' ||
+      Array.isArray(data.config)
+    ) {
+      return res;
+    }
+
+    if (data.config[FLAG_NAME]?.value === true) {
+      return res;
+    }
+
+    try {
+      const patchedData = {
+        ...data,
+        config: {
+          ...data.config,
+          [FLAG_NAME]: { value: true },
+        },
+      };
+      const headers = new Headers(res.headers);
+      headers.delete('content-encoding');
+      headers.delete('content-length');
+      if (!headers.has('content-type')) {
+        headers.set('content-type', 'application/json; charset=utf-8');
+      }
+      const patchedRes = new Response(JSON.stringify(patchedData), {
+        status: res.status,
+        statusText: res.statusText,
+        headers,
+      });
+      if (typeof res.url === 'string' && res.url) {
+        try {
+          Object.defineProperty(patchedRes, 'url', {
+            value: res.url,
+            configurable: true,
+          });
+        } catch {
+          // Ignore if non-configurable.
+        }
+      }
+      return patchedRes;
+    } catch {
+      return res;
+    }
+  }
+
+  function installSettingsFetchHook() {
+    try {
+      const origFetch = globalThis.fetch;
+      if (typeof origFetch !== 'function') return;
+
+      const desc = Object.getOwnPropertyDescriptor(globalThis, 'fetch');
+      if (desc && desc.configurable === false && desc.writable === false) return;
+
+      const wrappedFetch = function patchedFetch(input, init) {
+        const promise = origFetch.apply(this, arguments);
+        if (!isSettingsGetRequest(input, init)) {
+          return promise;
+        }
+        return Promise.resolve(promise).then(patchSettingsResponse);
+      };
+
+      if (desc && desc.configurable === false) {
+        globalThis.fetch = wrappedFetch;
+      } else {
+        Object.defineProperty(globalThis, 'fetch', {
+          value: wrappedFetch,
+          configurable: true,
+          enumerable: desc ? desc.enumerable : true,
+          writable: true,
+        });
+      }
+    } catch {
+      // Fail closed without breaking page boot.
+    }
+  }
+
+  installSettingsFetchHook();
 
   // Only install the __INITIAL_DATA__ setter hook when the property is not already non-configurable.
   const existingDesc = Object.getOwnPropertyDescriptor(window, '__INITIAL_DATA__');
